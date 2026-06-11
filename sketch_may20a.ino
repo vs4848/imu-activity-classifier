@@ -1,74 +1,48 @@
+#include <Adafruit_MPU6050.h>
+#include <Adafruit_Sensor.h>
+#include <Wire.h>
 
-const int segmentA = 2;
-const int segmentB = 3;
-const int segmentC = 4;
-const int segmentD = 5;
-const int segmentE = 6;
-const int segmentF = 7;
-const int segmentG = 8;
+// Streams: millis,ax,ay,az,gx,gy,gz  at 50 Hz, 115200 baud.
+// accel in m/s^2, gyro in rad/s.
 
-const int switch1 = 9;
-const int switch2 = 10;
-const int switch3 = 11;
-
-const int birthdayDigits[8] = {0, 7, 1, 3, 2, 0, 0, 8};
-
-
-const int segments[10][7] = {
-  {1, 1, 1, 1, 1, 1, 0},  // 0
-  {0, 1, 1, 0, 0, 0, 0},  // 1
-  {1, 1, 0, 1, 1, 0, 1},  // 2
-  {1, 1, 1, 1, 0, 0, 1},  // 3
-  {0, 1, 1, 0, 0, 1, 1},  // 4
-  {1, 0, 1, 1, 0, 1, 1},  // 5
-  {1, 0, 1, 1, 1, 1, 1},  // 6
-  {1, 1, 1, 0, 0, 0, 0},  // 7
-  {1, 1, 1, 1, 1, 1, 1},  // 8
-  {1, 1, 1, 1, 0, 1, 1}   // 9
-};
-
-int segmentPins[7] = {segmentA, segmentB, segmentC, segmentD, segmentE, segmentF, segmentG};
+Adafruit_MPU6050 mpu;
+const unsigned long SAMPLE_INTERVAL_MS = 20;  // 50 Hz
+unsigned long lastSample = 0;
 
 void setup() {
-  pinMode(segmentA, OUTPUT);
-  pinMode(segmentB, OUTPUT);
-  pinMode(segmentC, OUTPUT);
-  pinMode(segmentD, OUTPUT);
-  pinMode(segmentE, OUTPUT);
-  pinMode(segmentF, OUTPUT);
-  pinMode(segmentG, OUTPUT);
+  Serial.begin(115200);
+  delay(500);
 
-  pinMode(switch1, INPUT);
-  pinMode(switch2, INPUT);
-  pinMode(switch3, INPUT);
-
-  Serial.begin(9600);
+  if (!mpu.begin()) {
+    while (true) {
+      Serial.println("ERR,MPU6050 not found - check wiring (SDA=21, SCL=22)");
+      delay(1000);
+    }
+  }
+  mpu.setAccelerometerRange(MPU6050_RANGE_8_G);
+  mpu.setGyroRange(MPU6050_RANGE_500_DEG);
+  mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
 }
 
 void loop() {
-  int bit1 = digitalRead(switch1);
-  int bit2 = digitalRead(switch2);
-  int bit3 = digitalRead(switch3);
+  unsigned long now = millis();
+  if (now - lastSample < SAMPLE_INTERVAL_MS) return;
+  lastSample = now;
 
+  sensors_event_t a, g, temp;
+  mpu.getEvent(&a, &g, &temp);
 
-  int digitIndex = (bit3 * 4) + (bit2 * 2) + (bit1 * 1);
-
-  int digitToDisplay = birthdayDigits[digitIndex];
-
-  displayNumber(digitToDisplay);
-
-  Serial.print("Switch position: ");
-  Serial.print(digitIndex);
-  Serial.print(" -> Birthday digit: ");
-  Serial.println(digitToDisplay);
-
-  delay(100); 
-}
-
-
-void displayNumber(int num) {
-
-  for (int i = 0; i < 7; i++) {
-    digitalWrite(segmentPins[i], segments[num][i]);
-  }
+  Serial.print(now);
+  Serial.print(',');
+  Serial.print(a.acceleration.x, 4);
+  Serial.print(',');
+  Serial.print(a.acceleration.y, 4);
+  Serial.print(',');
+  Serial.print(a.acceleration.z, 4);
+  Serial.print(',');
+  Serial.print(g.gyro.x, 4);
+  Serial.print(',');
+  Serial.print(g.gyro.y, 4);
+  Serial.print(',');
+  Serial.println(g.gyro.z, 4);
 }
