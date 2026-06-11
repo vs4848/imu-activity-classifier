@@ -59,3 +59,54 @@ def split_by_session(X, y, groups, test_size=0.34, seed=42):
         gss = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=seed + 1)
         train_idx, test_idx = next(gss.split(X, y, groups))
     return train_idx, test_idx
+
+
+def train_and_evaluate(data_dir, model_path="model.pkl", reports_dir="reports"):
+    """Full pipeline: load -> features -> split -> fit -> report -> save.
+
+    Returns held-out accuracy.
+    """
+    import joblib
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score,
+                                 classification_report)
+
+    sessions = load_sessions(data_dir)
+    X, y, groups = build_dataset(sessions)
+    print(f"{len(sessions)} sessions -> {len(X)} windows, {X.shape[1]} features")
+
+    train_idx, test_idx = split_by_session(X, y, groups)
+    model = RandomForestClassifier(random_state=42)
+    model.fit(X[train_idx], y[train_idx])
+
+    y_pred = model.predict(X[test_idx])
+    accuracy = accuracy_score(y[test_idx], y_pred)
+    print(f"\nHeld-out accuracy (by session): {accuracy:.1%}\n")
+    print(classification_report(y[test_idx], y_pred))
+
+    reports_dir = Path(reports_dir)
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    disp = ConfusionMatrixDisplay.from_predictions(
+        y[test_idx], y_pred, labels=CLASSES)
+    disp.figure_.suptitle("Seated activity — confusion matrix")
+    disp.figure_.savefig(reports_dir / "confusion_matrix.png", dpi=150,
+                         bbox_inches="tight")
+    plt.close(disp.figure_)
+
+    joblib.dump({"model": model, "feature_names": list(FEATURE_NAMES),
+                 "classes": CLASSES}, model_path)
+    print(f"Saved model to {model_path}; confusion matrix in {reports_dir}/")
+    return accuracy
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--data", default="data/raw")
+    ap.add_argument("--out", default="model.pkl")
+    ap.add_argument("--reports", default="reports")
+    args = ap.parse_args()
+    train_and_evaluate(args.data, args.out, args.reports)

@@ -75,3 +75,22 @@ def test_split_requires_two_sessions_per_class(tmp_path):
     X, y, groups = build_dataset(sessions)
     with pytest.raises(SystemExit):
         split_by_session(X, y, groups)
+
+
+from train import train_and_evaluate
+
+
+def test_end_to_end_on_synthetic_data(tmp_path):
+    raw = _make_raw_dir(tmp_path, sessions_per_class=3)
+    out = tmp_path / "model.pkl"
+    reports = tmp_path / "reports"
+    accuracy = train_and_evaluate(raw, out, reports)
+    # Synthetic classes are well separated; model should do well
+    assert accuracy >= 0.8
+    assert out.exists()
+    assert (reports / "confusion_matrix.png").exists()
+
+    import joblib
+    bundle = joblib.load(out)
+    assert set(bundle) == {"model", "feature_names", "classes"}
+    assert bundle["feature_names"] == list(__import__("features").FEATURE_NAMES)
