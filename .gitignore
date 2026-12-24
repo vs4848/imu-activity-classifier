@@ -1,6 +1,6 @@
-data/raw/
+data/
 reports/
-model.pkl
+*.pkl
 __pycache__/
 *.pyc
 .pytest_cache/

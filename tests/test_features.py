@@ -30,11 +30,18 @@ def test_input_shorter_than_window_returns_empty():
     assert make_windows(_df(99), window=100, overlap=0.5) == []
 
 
+def test_windows_across_a_dropout_are_skipped():
+    df = _df(250)
+    df.loc[120:, "millis"] += 5000  # cable drops out between 119 and 120
+    starts = [w.index[0] for w in make_windows(df)]
+    assert starts == [0, 150]  # 50 and 100 span the gap
+
+
 def test_exact_window_size_returns_one():
     assert len(make_windows(_df(100), window=100, overlap=0.5)) == 1
 
 
-from features import extract_features
+from features import extract_features, frequency_features
 
 
 def _const_window(ax=0.0, ay=0.0, az=9.81, n=100):
@@ -45,9 +52,10 @@ def _const_window(ax=0.0, ay=0.0, az=9.81, n=100):
     return pd.DataFrame(data)
 
 
-def test_feature_vector_has_32_features():
+def test_feature_vector_has_all_time_domain_features():
     feats = extract_features(_const_window())
-    assert len(feats) == 32  # 6 axes * 5 stats + pitch + roll
+    # 6 axes * 5 stats + pitch + roll, plus any frequency features
+    assert len(feats) - len(frequency_features(_const_window())) == 32
 
 
 def test_stats_on_constant_window():

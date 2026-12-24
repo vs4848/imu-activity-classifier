@@ -1,6 +1,6 @@
 """Record a labeled IMU session to data/raw/<label>_<timestamp>.csv
 
-Usage: python collect.py --label slouching --seconds 90 [--port /dev/...]
+Usage: python collect.py --label walking --seconds 90 [--port /dev/...]
 """
 import argparse
 import csv
@@ -9,13 +9,12 @@ from datetime import datetime
 from pathlib import Path
 
 from imu_serial import FIELDS, find_port, open_serial, parse_line
-
-CLASSES = ["still_work", "slouching", "stretching"]
+from labels import ALL_LABELS
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--label", required=True, choices=CLASSES)
+    ap.add_argument("--label", required=True, choices=ALL_LABELS)
     ap.add_argument("--seconds", type=int, default=90)
     ap.add_argument("--port", default=None)
     args = ap.parse_args()
